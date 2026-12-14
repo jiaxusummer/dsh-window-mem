@@ -1,6 +1,6 @@
 {
   "name": "dsh-window-mem",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "记住 DSH 桌面版主窗口的尺寸、位置与最大化状态，下次启动毫秒级还原；带可视化设置页。Remembers the DeepSeek Harness desktop window's size, position and maximized state and restores it almost instantly on the next launch, with a settings page.",
   "type": "module",
   "main": "./index.js",
@@ -35,7 +35,7 @@
   ],
   "license": "MIT",
   "engines": {
-    "dsh": ">=0.2.2-rc.1 <0.3.0-0"
+    "dsh": ">=0.2.2-rc.1 <0.4.0-0"
   },
   "repository": {
     "type": "git",

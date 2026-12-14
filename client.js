@@ -1,6 +1,6 @@
 /**
- * dsh-window-memory — 浏览器半侧：设置里的「窗口记忆」页。
- * 模块 id 必须等于 bundle 行名（dsh-window-memory）。
+ * dsh-window-mem — 浏览器半侧：设置里的「窗口记忆」页。
+ * 模块 id 必须等于 bundle 行名（dsh-window-mem）。
  *
  * 版式：按「应用图标」那页的样子分卡片（页头 + 四张卡），卡片内按宿主设置页的
  * 规格排版——状态卡里是 13/500 标签 + 13/20 值的键值行（0.5px 发丝线分隔），
@@ -10,7 +10,7 @@
  */
 ;(function () {
   window.__ModuleLoader__.load({
-    id: 'dsh-window-memory',
+    id: 'dsh-window-mem',
     factory: function (require) {
       var React = require('react')
       var h = React.createElement
@@ -19,8 +19,8 @@
       var useCallback = React.useCallback
       var useRef = React.useRef
 
-      var API = '/dsh-window-memory'
-      var NS = 'dsh-window-memory'
+      var API = '/dsh-window-mem'
+      var NS = 'dsh-window-mem'
 
       var zh = {
         nav: '窗口记忆',
@@ -48,6 +48,13 @@
         'opt.size': '记住尺寸与位置',
         'opt.size.desc': '上次的窗口大小和位置，下次启动照原样摆回去。',
         'options.note': '后两项在下次启动时才起作用；想马上看效果，用下面的「立即还原」。',
+        'card.sidebar': '侧栏',
+        'sidebar.width': '侧栏宽度',
+        'sidebar.width.desc': '拖侧栏边缘会自动记住；也可在这里填一个宽度（上限 420，下限由 DSH 自己夹）后点应用。',
+        'action.applyWidth': '应用',
+        'sidebar.panels.desc': '勾上的留在左侧栏。取消勾选只是隐藏那一行，不改它的钉住状态，「更多」里仍能打开。',
+        'sidebar.panels.empty': '还没有可列出的全局面板。',
+        'width.invalid': '宽度要填正数，且不超过 420',
         'card.actions': '动手试试',
         'action.snapshot': '记住当前窗口',
         'action.apply': '立即还原',
@@ -108,6 +115,13 @@
         'opt.size': 'Remember size & position',
         'opt.size.desc': 'Put the window back at its last size and position next launch.',
         'options.note': 'The last two apply on the next launch; use Restore now below to try them immediately.',
+        'card.sidebar': 'Sidebar',
+        'sidebar.width': 'Sidebar width',
+        'sidebar.width.desc': 'Dragging the sidebar edge is remembered; or type a width here (up to 420; DSH enforces its own minimum) and apply.',
+        'action.applyWidth': 'Apply',
+        'sidebar.panels.desc': 'Checked panels stay in the left sidebar. Unchecking only hides that row; its pin state is unchanged and it still opens from More.',
+        'sidebar.panels.empty': 'No global panels to list yet.',
+        'width.invalid': 'Width must be a positive number up to 420',
         'card.actions': 'Try it',
         'action.snapshot': 'Remember this window',
         'action.apply': 'Restore now',
@@ -148,7 +162,7 @@
         var opts = options || {}
         var headers = Object.assign({}, opts.headers)
         if (opts.body !== undefined) headers['content-type'] = 'application/json'
-        if (opts.method === 'POST') headers['x-dsh-window-memory'] = '1'
+        if (opts.method === 'POST') headers['x-dsh-window-mem'] = '1'
         return fetch(API + path, {
           method: opts.method || 'GET',
           cache: 'no-store',
@@ -227,11 +241,11 @@
 
       // 卡片外壳学「应用图标」那一页；卡片内部的行/控件按宿主设置页的规格。
       var CSS = [
-        '.dxm{display:flex;flex-direction:column;gap:16px;box-sizing:border-box;color:var(--dsw-alias-label-primary);font-family:inherit;font-size:14px;line-height:22px}',
+        '.dxm{display:flex;flex-direction:column;gap:10px;max-width:780px;box-sizing:border-box;color:var(--dsw-alias-label-primary);font-family:inherit;font-size:14px;line-height:22px}',
         '.dxm-head{display:flex;flex-direction:column;gap:4px;padding:0 2px 2px}',
         '.dxm-title{margin:0;font-size:16px;font-weight:600;line-height:24px}',
         '.dxm-sub{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}',
-        '.dxm-card{display:flex;flex-direction:column;gap:12px;padding:16px 18px;border-radius:var(--dsw-radius-lg,12px);background:var(--dsw-alias-card-fill);border:0.5px solid var(--dsw-alias-border-l1)}',
+        '.dxm-card{display:flex;flex-direction:column;gap:12px;padding:8px;border-radius:var(--dsw-radius-lg,12px);background:var(--dsw-alias-card-fill);border:0.5px solid var(--dsw-alias-border-l1)}',
         '.dxm-card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:34px}',
         '.dxm-card-title{margin:0;font-size:15px;font-weight:600;line-height:22px}',
         '.dxm-fields{display:flex;flex-direction:column;min-width:0}',
@@ -257,6 +271,9 @@
         '.dxm-check:disabled,.dxm-check-hit:has(.dxm-check:disabled){opacity:.5;cursor:default}',
         '@media (hover:hover){.dxm-check:hover:not(:disabled){border-color:var(--dsw-alias-state-business-primary)}}',
         '.dxm-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
+        '.dxm-width{display:flex;align-items:center;gap:8px;flex:none}',
+        '.dxm-input{width:88px;height:34px;box-sizing:border-box;padding:0 10px;border:0.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-base);font:inherit;font-size:13px;color:var(--dsw-alias-label-primary)}',
+        '.dxm-input:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}',
         '.dxm-btn{display:inline-flex;align-items:center;height:34px;padding:0 14px;box-sizing:border-box;border:0.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-module-platform);font:inherit;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-primary);cursor:pointer}',
         '.dxm-btn:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}',
         '.dxm-btn:disabled{color:var(--dsw-alias-label-tertiary);cursor:default}',
@@ -334,6 +351,9 @@
         var d = useState(null)
         var local = d[0]
         var setLocal = d[1]
+        var wd = useState(null)
+        var widthDraft = wd[0]
+        var setWidthDraft = wd[1]
         var tick = useState(0)
         var setTick = tick[1]
         var alive = useRef(true)
@@ -344,6 +364,9 @@
               if (!alive.current) return value
               setStatus(value)
               setLocal(value.settings)
+              if (value.settings && Array.isArray(value.settings.hiddenPanels)) {
+                props.setHidden(value.settings.hiddenPanels)
+              }
               setPhase('ready')
               return value
             })
@@ -370,6 +393,11 @@
           return props.subscribe(function () { setTick(function (n) { return n + 1 }) })
         }, [])
 
+        // 面板注册变化（装/卸插件）时重新列一遍。
+        useEffect(function () {
+          return props.subscribePanels(function () { setTick(function (n) { return n + 1 }) })
+        }, [])
+
         var settings = local || (status && status.settings) || null
         var ready = phase === 'ready'
         var enabled = settings ? settings.enabled === true : false
@@ -377,6 +405,11 @@
         var saved = status && status.saved
         var action = status && status.lastAction
         var controlsLocked = busy || !ready
+        var hidden = settings && Array.isArray(settings.hiddenPanels) ? settings.hiddenPanels : []
+        var panelRows = props.listPanels()
+        var widthText = widthDraft !== null
+          ? widthDraft
+          : (settings && typeof settings.sidebarWidth === 'number' ? String(settings.sidebarWidth) : '')
 
         function toggle(key, value) {
           if (controlsLocked) return
@@ -423,6 +456,52 @@
               setFeedback({ tone: 'error', where: 'state', code: 'error.request', params: { status: err.status || 0 } })
             })
             .finally(function () { if (alive.current) setBusy(false) })
+        }
+
+        /** 应用宽度框里的值：先存设置，再调 layout 立刻生效。 */
+        function commitWidth() {
+          if (controlsLocked) return
+          var width = Number(widthText)
+          if (!isFinite(width) || width <= 0 || width > 420) {
+            setFeedback({ tone: 'error', where: 'sidebar', code: 'width.invalid' })
+            return
+          }
+          width = Math.round(width)
+          setBusy(true)
+          setFeedback(null)
+          request('/settings', { method: 'POST', body: { sidebarWidth: width } })
+            .then(function () {
+              if (!alive.current) return null
+              setLocal(Object.assign({}, settings, { sidebarWidth: width }))
+              setWidthDraft(null)
+              props.applyWidth(width)
+              setFeedback({ tone: 'ok', where: 'sidebar', code: 'message.saved' })
+              return null
+            })
+            .catch(function (err) {
+              if (alive.current) setFeedback({ tone: 'error', where: 'sidebar', code: 'error.save', params: { status: err.status || 0 } })
+            })
+            .finally(function () { if (alive.current) setBusy(false) })
+        }
+
+        /** 勾/取消一个面板：只改显示名单，不动钉住状态。 */
+        function setPanelVisible(id, visible) {
+          if (controlsLocked) return
+          var previous = hidden
+          var next = visible
+            ? previous.filter(function (entry) { return entry !== id })
+            : previous.concat([id])
+          setLocal(Object.assign({}, settings, { hiddenPanels: next }))
+          props.setHidden(next)
+          setFeedback(null)
+          request('/settings', { method: 'POST', body: { hiddenPanels: next } })
+            .then(function () { return null })
+            .catch(function () {
+              if (!alive.current) return
+              setLocal(Object.assign({}, settings, { hiddenPanels: previous }))
+              props.setHidden(previous)
+              setFeedback({ tone: 'error', where: 'sidebar', code: 'error.save', params: { status: 0 } })
+            })
         }
 
         function fieldValue(describe) {
@@ -521,6 +600,50 @@
             ),
           ),
 
+          card('dxm-card-sidebar', 'card.sidebar', null,
+            h(React.Fragment, null,
+              h('div', { className: 'dxm-rows' },
+                h('div', { className: 'dxm-row' },
+                  h('div', { className: 'dxm-row-text' },
+                    h('div', { className: 'dxm-row-title' }, t('sidebar.width')),
+                    h('div', { className: 'dxm-row-desc' }, t('sidebar.width.desc')),
+                  ),
+                  h('div', { className: 'dxm-width' },
+                    h('input', {
+                      type: 'number',
+                      max: '420',
+                      step: '1',
+                      className: 'dxm-input',
+                      value: widthText,
+                      disabled: controlsLocked,
+                      'aria-label': t('sidebar.width'),
+                      onChange: function (event) { setWidthDraft(event.target.value) },
+                      onKeyDown: function (event) { if (event.key === 'Enter') commitWidth() },
+                    }),
+                    h(Button, { disabled: controlsLocked, onClick: commitWidth }, t('action.applyWidth')),
+                  ),
+                ),
+              ),
+              h('p', { className: 'dxm-note' }, t('sidebar.panels.desc')),
+              h('div', { className: 'dxm-rows' },
+                panelRows.length === 0
+                  ? h('p', { className: 'dxm-note' }, t('sidebar.panels.empty'))
+                  : panelRows.map(function (panel) {
+                      return h(Check, {
+                        key: panel.id,
+                        name: 'panel-' + panel.id,
+                        label: panel.label,
+                        desc: '',
+                        checked: hidden.indexOf(panel.id) === -1,
+                        disabled: controlsLocked,
+                        onChange: function (value) { setPanelVisible(panel.id, value) },
+                      })
+                    }),
+              ),
+              feedbackLine('sidebar'),
+            ),
+          ),
+
           card('dxm-card-actions', 'card.actions', null,
             h(React.Fragment, null,
               h('div', { className: 'dxm-actions' },
@@ -543,16 +666,235 @@
         )
       }
 
-      var exports = { inject: ['slots', 'locale'] }
+      var exports = { inject: ['slots', 'locale', 'layout'] }
       Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' })
       exports.apply = function (ctx) {
-        ctx.effect(function () { return ctx.locale.register(NS, DICTS) }, 'dsh-window-memory: dictionaries')
+        ctx.effect(function () { return ctx.locale.register(NS, DICTS) }, 'dsh-window-mem: dictionaries')
         var t = ctx.locale.bind(NS)
+
+        // ---- 侧栏两项：面板显隐（只注入样式）与宽度记忆（走 layout 服务）----
+        var HIDDEN_STYLE_ID = 'dsh-window-mem-sidebar-hidden'
+        var state = { hiddenPanels: [], sidebarWidth: null }
+        var suppressUntil = 0
+
+        /** 宽度只做正数校验并按 420 兜底；下限不写死，交给宿主自己夹（0.2.2 / 0.3.0 的布局层都会夹）。 */
+        function clampWidth(value) {
+          var n = Number(value)
+          if (!isFinite(n) || n <= 0) return null
+          return Math.min(420, Math.round(n))
+        }
+
+        function slotEntries() {
+          try {
+            return ctx.slots.entriesOfSlot('sidebar.panellist') || []
+          } catch (e) {
+            return []
+          }
+        }
+
+        function panelLabel(entry) {
+          var options = entry && entry.options ? entry.options : {}
+          var label = options.label
+          if (typeof label === 'function') {
+            try { label = label() } catch (e) { label = undefined }
+          }
+          if (typeof label === 'string' && label.trim() !== '') return label.trim()
+          return typeof options.id === 'string' ? options.id : ''
+        }
+
+        function listPanels() {
+          var out = []
+          var entries = slotEntries()
+          for (var i = 0; i < entries.length; i++) {
+            var options = entries[i] && entries[i].options ? entries[i].options : {}
+            var id = typeof options.id === 'string' ? options.id : ''
+            if (id === '') continue
+            out.push({ id: id, label: panelLabel(entries[i]) || id })
+          }
+          return out
+        }
+
+        function escapeAttr(value) {
+          return String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+        }
+
+        /** 只隐藏左侧栏里那一行；「更多」菜单是 portal，选择器不覆盖它。 */
+        function rebuildHiddenCss() {
+          if (typeof document === 'undefined') return
+          var panels = listPanels()
+          var rules = []
+          for (var i = 0; i < panels.length; i++) {
+            if (state.hiddenPanels.indexOf(panels[i].id) === -1) continue
+            rules.push('[data-sidebar-scrollport] nav > div:has(button[aria-label="'
+              + escapeAttr(panels[i].label) + '"]){display:none !important}')
+          }
+          var style = document.getElementById(HIDDEN_STYLE_ID)
+          if (!style) {
+            style = document.createElement('style')
+            style.id = HIDDEN_STYLE_ID
+            document.head.appendChild(style)
+          }
+          style.textContent = rules.join('\n')
+        }
+
+        function layoutService() {
+          try { return ctx.layout || ctx.get('layout') } catch (e) { return undefined }
+        }
+
+        var LAYOUT_WIDTHS_KEY = 'dsh.layout.widths'
+
+        /** 宿主版本：从 boot graph 的 release.version 读（0.2.2-rc.5 / 0.3.0-rc.2 都带）。 */
+        function hostVersion() {
+          try {
+            var boot = window.__DSH_BOOT__
+            return boot && boot.release && typeof boot.release.version === 'string' ? boot.release.version : ''
+          } catch (e) {
+            return ''
+          }
+        }
+
+        /**
+         * 0.3.0+（含 0.3.0-rc.x）：ui-layout 自己把侧栏/右栏宽度持久化在
+         * localStorage 'dsh.layout.widths'（{ sidebar, rightbar }）；0.2.2-rc.5 没有这层。
+         * 读不到宿主版本时，以该键是否存在来猜。
+         */
+        function usesPersistedLayoutWidths() {
+          var m = /^(\d+)\.(\d+)\./.exec(hostVersion())
+          if (m) return Number(m[1]) > 0 || Number(m[2]) >= 3
+          try {
+            return typeof localStorage !== 'undefined' && localStorage.getItem(LAYOUT_WIDTHS_KEY) !== null
+          } catch (e) {
+            return false
+          }
+        }
+
+        /** 0.3.0 的新接口是存储键而不是函数：把 sidebar 写进 dsh.layout.widths，保留既有 rightbar。 */
+        function persistSidebarWidth(width) {
+          try {
+            if (typeof localStorage === 'undefined') return false
+            var saved = {}
+            try {
+              var raw = localStorage.getItem(LAYOUT_WIDTHS_KEY)
+              var parsed = raw === null ? null : JSON.parse(raw)
+              if (parsed && typeof parsed === 'object') saved = parsed
+            } catch (e) {
+              saved = {}
+            }
+            saved.sidebar = width
+            localStorage.setItem(LAYOUT_WIDTHS_KEY, JSON.stringify(saved))
+            return true
+          } catch (e) {
+            return false
+          }
+        }
+
+        /**
+         * 设侧栏宽度（启动重放和设置页「应用」都走这里）：
+         * - 旧宿主（0.2.2-rc.5）：只有运行时私有字段 ctx.layout.panels.setSidebar 能立即设宽，
+         *   且没有宽度持久化；走原路。
+         * 两个分支都不在插件里夹下限：传下去的宽度由宿主自己的布局层夹（0.2.2 与 0.3.0 都会夹到自己的范围内）。
+         * - 新宿主（0.3.0+）：公开的 ILayout 已没有 panels / setSidebar，宽度改由 ui-layout 存在
+         *   localStorage 'dsh.layout.widths'（它启动时读一次、拖动/变化时写）。0.3.0-rc.2 的编译产物里
+         *   LayoutController 仍保留 TS-private 的 panels（= store actions，含 setSidebar），所以这里先写
+         *   新持久化键（没有运行时接口时下次加载生效），再在存在 panels.setSidebar 时调一次让当前会话立即
+         *   生效（0.3.0 会把它写回同一键；将来私有字段真被移除时也不会硬编）。
+         */
+        function applyWidth(px) {
+          var layout = layoutService()
+          var width = clampWidth(px)
+          if (width === null) return false
+          if (usesPersistedLayoutWidths()) {
+            var persisted = persistSidebarWidth(width)
+            if (layout && layout.panels && typeof layout.panels.setSidebar === 'function') {
+              suppressUntil = Date.now() + 900
+              layout.panels.setSidebar(width)
+              return true
+            }
+            return persisted
+          }
+          if (layout && layout.panels && typeof layout.panels.setSidebar === 'function') {
+            suppressUntil = Date.now() + 900
+            layout.panels.setSidebar(width)
+            return true
+          }
+          return false
+        }
+
+        /** 拖完的宽度从把手位置读：AppFrame 的把手 left 就是 sidebar 列宽。 */
+        function handleWidth() {
+          var handle = document.querySelector('[data-side="sidebar"]')
+          if (!handle) return null
+          return clampWidth(parseFloat(window.getComputedStyle(handle).left))
+        }
+
+        function saveWidth(width) {
+          var value = clampWidth(width)
+          if (value === null || value === state.sidebarWidth) return
+          state.sidebarWidth = value
+          request('/settings', { method: 'POST', body: { sidebarWidth: value } }).catch(function () {})
+        }
+
+        function captureWidth(event) {
+          if (Date.now() < suppressUntil) return
+          var target = event && event.target
+          if (!target || typeof target.closest !== 'function' || target.closest('[data-side="sidebar"]') === null) return
+          window.setTimeout(function () {
+            if (Date.now() < suppressUntil) return
+            var width = handleWidth()
+            if (width !== null) saveWidth(width)
+          }, 60)
+        }
+
+        function loadSidebarState() {
+          return request('/status').then(function (value) {
+            var settings = value && value.settings ? value.settings : {}
+            state.hiddenPanels = Array.isArray(settings.hiddenPanels) ? settings.hiddenPanels.slice() : []
+            var width = clampWidth(settings.sidebarWidth)
+            if (width !== null) {
+              state.sidebarWidth = width
+              applyWidth(width)
+            }
+            rebuildHiddenCss()
+            // 面板可能比插件晚注册：稍后再重建一次，避免首屏漏掉。
+            if (typeof window !== 'undefined') window.setTimeout(rebuildHiddenCss, 1500)
+          }).catch(function () {})
+        }
+        loadSidebarState()
+
+        ctx.effect(function () {
+          if (typeof document === 'undefined') return undefined
+          document.addEventListener('pointerup', captureWidth, true)
+          return function () {
+            document.removeEventListener('pointerup', captureWidth, true)
+            var style = document.getElementById(HIDDEN_STYLE_ID)
+            if (style) style.remove()
+          }
+        }, 'dsh-window-mem: sidebar width capture')
+
+        ctx.effect(function () {
+          var disposers = []
+          try {
+            disposers.push(ctx.slots.subscribe('sidebar.panellist', function () { rebuildHiddenCss() }))
+          } catch (e) {
+            // 槽还没声明时订阅可能不可用；/status 回来和设置页打开时都会再重建。
+          }
+          try {
+            disposers.push(ctx.locale.subscribe(function () { rebuildHiddenCss() }))
+          } catch (e) {
+            // 语言服务不可用时忽略：只在启动和设置页变化时重建。
+          }
+          return function () {
+            for (var i = 0; i < disposers.length; i++) {
+              try { disposers[i]() } catch (e) { /* 已释放 */ }
+            }
+          }
+        }, 'dsh-window-mem: hidden panel styles')
+
         ctx.slots.inject('settings.section', function () {
           return ctx.slots.register(
             {
               name: 'settings.section',
-              id: 'dsh-window-memory',
+              id: 'dsh-window-mem',
               order: 35,
               label: function () { return t('nav') },
             },
@@ -560,6 +902,13 @@
               return h(App, {
                 t: t,
                 subscribe: function (fn) { return ctx.locale.subscribe(fn) },
+                subscribePanels: function (fn) { return ctx.slots.subscribe('sidebar.panellist', fn) },
+                listPanels: listPanels,
+                setHidden: function (list) {
+                  state.hiddenPanels = Array.isArray(list) ? list.slice() : []
+                  rebuildHiddenCss()
+                },
+                applyWidth: applyWidth,
               })
             },
           )

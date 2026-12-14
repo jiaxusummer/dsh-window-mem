@@ -1,5 +1,5 @@
 /**
- * dsh-window-memory —— 记住 DSH 桌面版主窗口的尺寸、位置与最大化状态。
+ * dsh-window-mem —— 记住 DSH 桌面版主窗口的尺寸、位置与最大化状态。
  *
  * 宿主半边跑在 desktop Host 子进程里（ELECTRON_RUN_AS_NODE=1 的纯 Node 进程），
  * 拿不到 Electron 的 BrowserWindow，因此用 koffi 直接调 user32.dll 读写窗口放置信息。
@@ -12,7 +12,7 @@
  *      这里窗口已是目标状态就一次 Win32 写都不发。
  *   4. 有可视化设置页（设置 → 窗口记忆）：三个开关 + 记住当前窗口 / 立即还原 / 清除记录。
  *
- * 设置页的接口挂在 webServer 的 /dsh-window-memory 前缀下；没有 webServer 时只是不注册
+ * 设置页的接口挂在 webServer 的 /dsh-window-mem 前缀下；没有 webServer 时只是不注册
  * 接口，窗口记忆照常工作。
  *
  * 平台：仅 Windows 生效，其它平台记一条日志后跳过。
@@ -56,11 +56,66 @@ const WAIT_WINDOW_MS = 90_000;
 /** 状态变化后的防抖（毫秒）：拖动窗口的过程中不写盘。 */
 const WRITE_DEBOUNCE_MS = 350;
 /** 设置页接口前缀。 */
-const API_PREFIX = "/dsh-window-memory";
+const API_PREFIX = "/dsh-window-mem";
 /** 界面保存的开关落在这个文件（与状态文件同一个目录）。 */
 const SETTINGS_FILE = "window-memory.json";
 /** 三个开关的名字，顺序即设置页里的顺序。 */
 const SETTING_KEYS = ["enabled", "restoreMaximized", "restoreSizePosition"];
+/** 侧栏宽度上限；下限由 DSH 布局自己夹，插件不写死。 */
+const SIDEBAR_MAX = 420;
+/** 隐藏面板清单的上限，防止设置文件被写坏撑大。 */
+const MAX_HIDDEN_PANELS = 200;
+
+/** 宽度只校验正数并保留 420 上限；下限交给宿主自己夹。不是数字返回 null（表示"跟随 DSH 默认"）。 */
+function clampSidebarWidth(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return Math.min(SIDEBAR_MAX, Math.round(n));
+}
+
+/** 去掉空串、非字符串和重复项，保留原始顺序。 */
+function parseHiddenPanels(value) {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const entry of value) {
+    if (typeof entry !== "string") continue;
+    const id = entry.trim();
+    if (id === "" || seen.has(id) || out.length >= MAX_HIDDEN_PANELS) continue;
+    seen.add(id);
+    out.push(id);
+  }
+  return out;
+}
+
+/** 读侧栏两项的初始默认值（patch 里的 config，缺项用空）。 */
+function readUiOptions(config) {
+  return {
+    hiddenPanels: parseHiddenPanels(config?.hiddenPanels),
+    sidebarWidth: config?.sidebarWidth === undefined || config?.sidebarWidth === null
+      ? null
+      : clampSidebarWidth(config.sidebarWidth),
+  };
+}
+
+/** 用设置文件/请求里的值覆盖侧栏两项；没出现的字段保持 base。 */
+function mergeUiOptions(base, patch) {
+  const next = { ...base };
+  if (patch === null || typeof patch !== "object") return next;
+  if (patch.hiddenPanels !== undefined) next.hiddenPanels = parseHiddenPanels(patch.hiddenPanels);
+  if (patch.sidebarWidth !== undefined) {
+    next.sidebarWidth = patch.sidebarWidth === null ? null : clampSidebarWidth(patch.sidebarWidth);
+  }
+  return next;
+}
+
+/** 只取侧栏两项，写文件时用。 */
+function pickUiSettings(ui) {
+  return {
+    hiddenPanels: parseHiddenPanels(ui.hiddenPanels),
+    sidebarWidth: ui.sidebarWidth === null ? null : clampSidebarWidth(ui.sidebarWidth),
+  };
+}
 
 /** 宽松的布尔解析：YAML / JSON 里写 "false"、"no"、"off"、"0" 都算关。 */
 function parseFlag(value, fallback) {
@@ -117,8 +172,8 @@ function loadSettingsFile() {
   }
 }
 
-/** 写界面开关（先写临时文件再改名）。 */
-function saveSettingsFile(values, log) {
+/** 写界面开关与侧栏两项（先写临时文件再改名）。 */
+function saveSettingsFile(values, ui, log) {
   const file = settingsPath();
   const temp = `${file}.${process.pid}.tmp`;
   try {
@@ -126,6 +181,7 @@ function saveSettingsFile(values, log) {
     writeFileSync(temp, `${JSON.stringify({
       schema: 1,
       ...pickSettings(values),
+      ...pickUiSettings(ui),
       updatedAt: new Date().toISOString(),
     }, null, 2)}\n`, "utf8");
     renameSync(temp, file);
@@ -534,7 +590,7 @@ function createController({ b, ownExe, log, settings }) {
  * POST /apply     立刻还原记录
  * POST /clear     清除记录
  */
-function createHandler({ controller, settings, log }) {
+function createHandler({ controller, settings, log, admitRequest }) {
   function json(res, status, value) {
     const body = Buffer.from(JSON.stringify(value), "utf8");
     res.writeHead(status, {
@@ -593,10 +649,14 @@ function createHandler({ controller, settings, log }) {
     for (const key of SETTING_KEYS) {
       if (body[key] !== undefined) patch[key] = body[key];
     }
-    settings.values = mergeOptions(settings.values, patch);
-    const persisted = saveSettingsFile(settings.values, log);
+    if (Object.keys(patch).length > 0) settings.values = mergeOptions(settings.values, patch);
+    const uiPatch = {};
+    if (body.hiddenPanels !== undefined) uiPatch.hiddenPanels = body.hiddenPanels;
+    if (body.sidebarWidth !== undefined) uiPatch.sidebarWidth = body.sidebarWidth;
+    if (Object.keys(uiPatch).length > 0) settings.ui = mergeUiOptions(settings.ui, uiPatch);
+    const persisted = saveSettingsFile(settings.values, settings.ui, log);
     return {
-      settings: settings.values,
+      settings: { ...settings.values, ...settings.ui },
       persisted,
       message: persisted ? "已保存" : "已生效，但写入设置文件失败（重启后会丢失）",
     };
@@ -604,23 +664,31 @@ function createHandler({ controller, settings, log }) {
 
   return async (req, res) => {
     const url = new URL(req.url || "/", "http://localhost");
-    const sub = url.pathname.replace(/^\/dsh-window-memory\/?/, "").replace(/\/+$/, "");
+    const sub = url.pathname.replace(/^\/dsh-window-mem\/?/, "").replace(/\/+$/, "");
     const method = req.method || "GET";
 
     try {
+      // 第一道：交给 DSH 的统一准入（Host/Origin fence + 已认证的 peer）。
+      // webServer.register 挂的前缀路由不在 DSH 的检查覆盖内，所以必须在这里自己先过。
+      const rejected = typeof admitRequest === "function" ? admitRequest(req) : undefined;
+      if (rejected !== undefined) {
+        return fail(res, rejected, rejected === 403 ? "请求来源不可信" : "请求未经 DSH 认证");
+      }
+      // 第二道：本机来源。DSH 准入不可用时这是唯一的门；可用时它也不会放行外来页面。
+      if (!isLocalRequest(req)) return fail(res, 403, "只接受本机请求");
+
       if (method === "GET" && (sub === "" || sub === "status")) {
         return json(res, 200, {
           ok: true,
           version: readVersion(),
           platform: process.platform,
-          settings: settings.values,
-          defaults: settings.defaults,
+          settings: { ...settings.values, ...settings.ui },
+          defaults: { ...settings.defaults, ...settings.uiDefaults },
           ...controller.status(),
         });
       }
       if (method !== "POST") return fail(res, 405, "只支持 GET/POST");
-      if (!isLocalRequest(req)) return fail(res, 403, "只接受本机请求");
-      if (req.headers["x-dsh-window-memory"] !== "1") return fail(res, 403, "缺少本插件的请求头");
+      if (req.headers["x-dsh-window-mem"] !== "1") return fail(res, 403, "缺少本插件的请求头");
 
       const body = await readJsonBody(req);
       if (sub === "settings") return json(res, 200, { ok: true, ...updateSettings(body) });
@@ -638,6 +706,7 @@ function createHandler({ controller, settings, log }) {
 
 export function apply(ctx, config) {
   const defaults = readOptions(config);
+  const uiDefaults = readUiOptions(config);
   const log = loggerOf(ctx);
 
   if (process.platform !== "win32") {
@@ -646,9 +715,12 @@ export function apply(ctx, config) {
   }
 
   // 默认值来自 patch 行；界面保存过的开关覆盖它。
+  const stored = loadSettingsFile();
   const settings = {
     defaults,
-    values: mergeOptions(defaults, loadSettingsFile()),
+    uiDefaults,
+    values: mergeOptions(defaults, stored),
+    ui: mergeUiOptions(uiDefaults, stored),
   };
   if (!settings.values.enabled) {
     log.info("当前是停用状态（可在 设置 → 窗口记忆 里打开）");
@@ -671,7 +743,33 @@ export function apply(ctx, config) {
   }
 
   const controller = createController({ b, ownExe, log, settings });
-  ctx.effect(() => controller.start(), "dsh-window-memory: 记忆主窗口尺寸、位置与最大化");
+  ctx.effect(() => controller.start(), "dsh-window-mem: 记忆主窗口尺寸、位置与最大化");
+
+  /**
+   * DSH 的统一准入。返回 403 / 401 表示拒绝，返回 undefined 表示放行。
+   *
+   * 为什么得自己做：webServer.register 挂的前缀路由不在 DSH 的准入覆盖内
+   * （维护者 fkysly 在 awesome-dsh-plugin#15555 指出的）。不接这一步，
+   * 浏览器里任意页面都能打到这些路由上。
+   *
+   * connection 服务是异步就位的，取不到就返回 undefined，降级到 handler 里的
+   * 本机来源判断——那条兜底在，但优先用 DSH 这道。
+   */
+  const admitRequest = (req) => {
+    let connection;
+    try {
+      connection = typeof ctx.get === "function" ? ctx.get("connection") : undefined;
+    } catch {
+      connection = undefined;
+    }
+    if (!connection || typeof connection.requestRejection !== "function") return undefined;
+    try {
+      return connection.requestRejection(req);
+    } catch (error) {
+      log.warn(`DSH 准入检查出错，按拒绝处理：${String(error)}`);
+      return 403;
+    }
+  };
 
   /** 挂设置页接口。 */
   const mountRoutes = (webCtx) => {
@@ -679,9 +777,9 @@ export function apply(ctx, config) {
       () => webCtx.webServer.register({
         kind: "prefix",
         path: API_PREFIX,
-        handler: createHandler({ controller, settings, log }),
+        handler: createHandler({ controller, settings, log, admitRequest }),
       }),
-      "dsh-window-memory: 设置页接口",
+      "dsh-window-mem: 设置页接口",
     );
   };
 
@@ -697,9 +795,9 @@ export function apply(ctx, config) {
         () => webServer.register({
           kind: "prefix",
           path: API_PREFIX,
-          handler: createHandler({ controller, settings, log }),
+          handler: createHandler({ controller, settings, log, admitRequest }),
         }),
-        "dsh-window-memory: 设置页接口",
+        "dsh-window-mem: 设置页接口",
       );
     } else {
       log.info("没有 webServer，设置页接口不注册（窗口记忆照常工作）");

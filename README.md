@@ -8,7 +8,20 @@
 > 但启动还原快了约一个数量级，有可视化设置页，并可分别关掉某项记忆。
 > 两个插件不要同时开（旧的已在插件页停用）。
 
+## DSH 兼容
+
+支持 DSH `0.2.2-rc.1` 至 `0.3.0-rc.x`（`engines.dsh: >=0.2.2-rc.1 <0.4.0-0`）。0.2.2-rc.5 与 0.3.0-rc.2 都验过。
+
+- 0.3.0 起宿主改由自己持久化侧栏宽度：插件先写 `localStorage['dsh.layout.widths']`（保留已有 rightbar），宿主仍保留旧 `panels.setSidebar` 时再调一次让当前会话立即生效；0.2.2 照旧只走旧接口。
+- 侧栏宽度下限（264）不再由插件写死，交给宿主自己夹；上限 420 保留。0.3.0-rc.2 上 1.2.0 已加载（active），设置页界面待实点。
+
 ## 安装
+
+从 npm 装：
+
+```sh
+dsh plugin --profile desktop add dsh-window-mem
+```
 
 从 GitHub 安装：
 
@@ -34,6 +47,9 @@ dsh plugin --profile desktop add link:C:\path\to\dsh-window-mem
 - **记忆哪些内容**：三个勾选项——`启用窗口记忆`、`记住最大化`、`记住尺寸与位置`。
 - **动手试试**：`记住当前窗口`（立刻把当前样子记下来）、`立即还原`（把记录直接套到
   当前窗口，不用重启）、`清除记录`。
+- **侧栏**：宽度上限 420（下限交给 DSH 自己夹，插件不写死），拖侧栏边缘会自动记住，也可以在框里填好点「应用」；
+  下面是全局面板清单，勾上的留在左侧栏，不勾的只是隐藏那一行（不改钉住状态，
+  「更多」里仍能打开）。
 - 面板打开时取一次状态；之后每次操作都会重新拉取，也可以点「刷新」手动更新。
 
 勾选改动立即生效：`启用` 取消勾选后既不还原也不记录（但仍在监听，重新勾上就继续记）。
@@ -67,6 +83,8 @@ dsh plugin --profile desktop add link:C:\path\to\dsh-window-mem
 | `enabled` | `true` | 总开关。关掉后既不还原也不记录。 |
 | `restoreMaximized` | `true` | 记住并还原最大化状态。 |
 | `restoreSizePosition` | `true` | 记住并还原窗口尺寸与位置。 |
+| `hiddenPanels` | `[]` | 启动时隐藏的左侧栏面板 id（界面里勾选维护；只隐藏，不改钉住状态）。 |
+| `sidebarWidth` | `null` | 启动时套用的侧栏宽度（正数、上限 420；下限由 DSH 自己夹；拖完侧栏会自动写回）。 |
 
 配置值按宽松规则解析（`false` / `no` / `off` / `0` 都算关），写错类型不会让插件出错。
 
@@ -125,4 +143,4 @@ DSH 主进程自己创建窗口、自己 `show()`，窗口尺寸 1280×820 硬�
 [awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) 的
 `data/plugins/`（文件名 `<owner>__<repo>.yml`）提 PR 即可，市场列表会自动收录。
 
-npm 暂未发布；要发时把 `version` 改成新版本后 `npm publish`。
+npm 包名 `dsh-window-mem`；当前版本 1.2.0。发新版时把 `version` 改成新版本后 `npm publish`。
